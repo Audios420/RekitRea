@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import Ajv from "ajv/dist/2020.js";
 import { listReaTools, callReaTool, closeReaClient } from "./rea-client.js";
 import { createInvestigationPlan } from "./investigation-director.js";
+import { saveInvestigation, getInvestigation, listInvestigations, setInvestigationStep } from "./investigation-store.js";
 import { recordEvent, listEvents, audit, listAudit, createJob, getJob, listJobs, queuedJobs, setJobRunning, finishJob, failJob, interruptRunningJobs, createApproval, consumeApproval, closeStore } from "./store.js";
 
 const root=fileURLToPath(new URL("../",import.meta.url));
