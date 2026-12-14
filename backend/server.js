@@ -134,6 +134,8 @@ const server=http.createServer(async(req,res)=>{
     recordEvent("investigation","AI investigation plan created: "+plan.title,"success");
     return send(res,201,{plan});
    }
+   if(req.method==="GET"&&url.pathname==="/api/investigations")return send(res,200,{investigations:listInvestigations(50)});
+   if(req.method==="GET"&&url.pathname.startsWith("/api/investigations/")){const id=url.pathname.slice("/api/investigations/".length);if(!/^[0-9a-f-]{36}$/i.test(id))return send(res,400,{error:"Invalid investigation id"});const item=getInvestigation(id);return item?send(res,200,{investigation:item}):send(res,404,{error:"Investigation not found"});}
    if(req.method==="POST"&&url.pathname==="/api/approvals") {
     const input=await body(req),toolName=String(input.tool||"").trim(),args=input.arguments??{};
     if(!toolName||!args||typeof args!=="object"||Array.isArray(args))return send(res,400,{error:"Tool and JSON object arguments are required"});
