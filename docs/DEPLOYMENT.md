@@ -32,7 +32,7 @@ Current REA documentation requires Node.js 22.x at least 22.23.4, 24.x at least 
 apt-get update
 apt-get install -y nginx git curl ca-certificates procps
 id rea >/dev/null 2>&1 || useradd --system --home /opt/rekitrea --shell /usr/sbin/nologin rea
-install -d -o rea -g rea /opt/rekitrea /etc/rekitrea
+install -d -o rea -g rea /opt/rekitrea /opt/rekitrea/data /etc/rekitrea
 git clone https://github.com/Audios420/RekitRea.git /opt/rekitrea
 chown -R rea:rea /opt/rekitrea
 ```
@@ -40,6 +40,7 @@ chown -R rea:rea /opt/rekitrea
 Create `/etc/rekitrea/control-center.env` with:
 - `HOST=127.0.0.1`
 - `PORT=3000`
+- `DATA_DIR=/opt/rekitrea/data`
 - `NODE_ENV=production`
 - `DASHBOARD_TOKEN=<long random value>`
 - `REA_MCP_COMMAND=npx`
@@ -50,8 +51,11 @@ Keep the REA package pinned. Upgrade it deliberately after reviewing upstream re
 
 ```bash
 chmod 600 /etc/rekitrea/control-center.env
+chown -R rea:rea /opt/rekitrea/data
+chmod 700 /opt/rekitrea/data
 cd /opt/rekitrea
 npm install --omit=dev
+npm run verify
 ```
 
 Install the systemd unit from `deployment/rea-control-center.service`, then:
