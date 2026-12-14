@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 let dashboardToken = sessionStorage.getItem("rea_dashboard_token") || "";
 let reaTools = [];
+let currentInvestigationId = null;
 const headers = () => ({ "Content-Type": "application/json", ...(dashboardToken ? { Authorization: "Bearer " + dashboardToken } : {}) });
 async function api(path, options = {}) {
   let response = await fetch(path, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
@@ -120,4 +121,34 @@ $("job-form").addEventListener("submit", async (e) => {
   } catch (error) { $("form-message").textContent = error.message; }
   finally { button.disabled = false; button.textContent = "Run REA tool"; }
 });
+
+function renderInvestigationPlan(plan) {
+  currentInvestigationId=plan.id;
+  const container=$("investigation-plan"), esc=escapeHtml;
+  container.hidden=false;
+  container.innerHTML='<div class="plan-heading"><div><span class="eyebrow">REVIEWABLE PLAN · NOT EXECUTED</span><h4>'+esc(plan.title)+'</h4><p>'+esc(plan.objective)+'</p></div><span class="state warn">AWAITING REVIEW</span></div>'+
+    (plan.assumptions.length?'<div class="plan-notes"><strong>Assumptions / blockers</strong><ul>'+plan.assumptions.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+
+    (plan.risks.length?'<div class="plan-notes"><strong>Risks</strong><ul>'+plan.risks.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+
+    '<div class="plan-steps">'+plan.steps.map((step,i)=>'<article class="plan-step"><div class="step-top"><strong>'+String(i+1)+'. '+esc(step.tool)+'</strong><span class="state '+(step.approvalRequired?'warn':'good')+'">'+(step.approvalRequired?'APPROVAL REQUIRED':'READ-ONLY')+'</span></div><p>'+esc(step.purpose)+'</p><small>Expected evidence: '+esc(step.expectedEvidence||'Not specified')+'</small><details><summary>Arguments and rationale</summary><pre>'+esc(JSON.stringify(step.arguments,null,2))+'</pre><p>'+esc(step.rationale)+'</p></details></article>').join('')+'</div>'+
+    '<div class="plan-foot">Model: '+esc(plan.model)+' · Tokens: '+Number(plan.usage.totalTokens||0)+' · Plan ID: '+esc(plan.id)+'</div><button class="primary" id="continue-investigation">Continue investigation</button>';
+}
+$("plan-investigation").addEventListener("click",async()=>{
+  const prompt=$("investigation-prompt").value.trim();
+  if(!prompt){$("director-message").textContent="Describe what you want to investigate first.";return;}
+  const button=$("plan-investigation");button.disabled=true;button.textContent="Planning…";
+  $("director-message").textContent="Asking OpenRouter to prepare a plan against the live REA tool catalog…";
+  $("investigation-plan").hidden=true;
+  try{
+    const result=await api("/api/investigations/plan",{method:"POST",body:JSON.stringify({prompt,model:$("investigation-model").value.trim(),maxSteps:Number($("investigation-steps").value),maxTokens:Number($("investigation-tokens").value)})});
+    renderInvestigationPlan(result.plan);
+    $("director-message").textContent="Plan generated and schema-validated. Nothing has been executed. Review each step before running operations through the approval workflow.";
+    await refresh();
+  }catch(error){$("director-message").textContent=error.message;}
+  finally{button.disabled=false;button.textContent="Generate plan";}
+});
+
+
+async function continueInvestigation(){if(!currentInvestigationId)return;const button=$("continue-investigation");if(button){button.disabled=true;button.textContent="Working…";}try{const result=await api("/api/investigations/"+encodeURIComponent(currentInvestigationId)+"/continue",{method:"POST",body:JSON.stringify({})});const item=result.investigation;const steps=item.steps||[];const esc=escapeHtml;$("investigation-plan").innerHTML='<div class="plan-heading"><div><span class="eyebrow">SAVED INVESTIGATION · '+esc(item.status.toUpperCase())+'</span><h4>'+esc(item.title)+'</h4><p>'+esc(result.assistant||result.notice||"Model turn complete")+'</p></div></div><div class="plan-steps">'+steps.map((step,index)=>'<article class="plan-step"><div class="step-top"><strong>'+String(index+1)+'. '+esc(step.tool)+'</strong><span class="state warn">'+esc(step.status.toUpperCase())+'</span></div><pre>'+esc(JSON.stringify(step.arguments,null,2))+'</pre>'+(step.status==="pending"||step.status==="awaiting_approval"?'<button class="secondary investigation-execute" data-position="'+index+'">Review and approve execution</button>':'')+(step.result?'<small>Result saved</small>':'')+'</article>').join("")+'</div><div class="plan-foot">Tokens '+item.used_tokens+'/'+item.max_tokens+' · Cost '+Number(item.used_cost_usd||0).toFixed(4)+'/'+Number(item.max_cost_usd).toFixed(2)+'</div><button class="primary" id="continue-investigation">Continue investigation</button>';if(result.notice)$("director-message").textContent=result.notice; }catch(error){$("director-message").textContent=error.message;}finally{const next=$("continue-investigation");if(next)next.disabled=false;}}
+$("investigation-plan").addEventListener("click",async(event)=>{const cont=event.target.closest("#continue-investigation");if(cont){await continueInvestigation();return;}const execute=event.target.closest(".investigation-execute");if(!execute||!currentInvestigationId)return;const position=Number(execute.dataset.position);try{const detail=await api("/api/investigations/"+encodeURIComponent(currentInvestigationId));const step=detail.investigation.steps[position];if(!step)return;const ok=confirm("Approve and execute this exact REA tool call?\n\n"+step.tool+"\n"+JSON.stringify(step.arguments,null,2));if(!ok)return;const approval=await api("/api/investigations/"+encodeURIComponent(currentInvestigationId)+"/steps/"+position+"/approval",{method:"POST",body:JSON.stringify({})});await api("/api/investigations/"+encodeURIComponent(currentInvestigationId)+"/steps/"+position+"/execute",{method:"POST",body:JSON.stringify({approvalId:approval.approval.id})});await continueInvestigation();}catch(error){$("director-message").textContent=error.message;}});
+
 loadTools().then(refresh); setInterval(refresh, 10000);

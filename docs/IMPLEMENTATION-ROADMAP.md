@@ -24,13 +24,14 @@ This is the target scope. Work is delivered as reviewable feature branches and p
 - Real host telemetry (CPU, memory, disk, process, queue depth) with timestamps and explicit unavailable states.
 
 ## Phase 2 — AI Investigation Director
-- OpenRouter model catalog and capability-aware model profiles.
-- Tool-calling loop with schema validation and strict tool allowlist.
-- Planner produces a reviewable plan before execution.
-- Server-side policy checks and per-action approvals.
-- Multi-step jobs, bounded retries, context compaction, and evidence-aware continuation.
-- Per-investigation token, cost, duration, and tool-call budgets.
-- Fallback model routing only when fallback supports required tool/structured-output capability.
+- [x] OpenRouter model listing and server-side connectivity check.
+- [x] Planner produces a bounded, reviewable plan before execution.
+- [x] Validate every proposed tool name against the live REA catalog and arguments against the current JSON Schema.
+- [x] Human approval classification is displayed per proposed step; planning never executes tools.
+- [ ] Capability-aware model profiles and fallback routing.
+- [ ] Tool-calling execution loop with per-action approvals.
+- [ ] Multi-step jobs, bounded retries, context compaction, and evidence-aware continuation.
+- [ ] Per-investigation token, cost, duration, and tool-call budgets.
 
 ## Phase 3 — Evidence Vault and project workspace
 - Artifact intake with type/size limits, checksums, and isolated storage.
