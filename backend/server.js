@@ -150,7 +150,7 @@ const server=http.createServer(async(req,res)=>{
     }
     const current=listInvestigationMessages(item.id);
     const turn=await requestInvestigationTurn({model:item.model,messages:current,tools,maxTokens:Math.min(1200,item.max_tokens-item.used_tokens)});
-    addInvestigationUsage(item.id,{tokens:turn.usage.totalTokens});
+    addInvestigationUsage(item.id,{tokens:turn.usage.totalTokens,costUsd:turn.usage.costUsd??0});
     appendInvestigationMessage(item.id,turn.message);
     const proposals=[];
     for(const call of turn.message.tool_calls){
@@ -163,10 +163,10 @@ const server=http.createServer(async(req,res)=>{
      if(schemaError)return send(res,422,{error:"Model proposal rejected by live schema: "+schemaError});
      proposals.push(addInvestigationProposal(item.id,{name,arguments:args,callId:call.id}));
     }
-    setInvestigationStatus(item.id,proposals.length?"awaiting_approval":"completed");
+    setInvestigationStatus(item.id,turn.usage.costUsd===null?"cost_unverified":proposals.length?"awaiting_approval":"completed");
     audit("investigation.turn.completed",item.id,{model:item.model,tokens:turn.usage.totalTokens,proposals:proposals.length});
     recordEvent("investigation",proposals.length?"OpenRouter proposed "+proposals.length+" tool step(s) for approval":"OpenRouter investigation turn completed","success");
-    return send(res,200,{investigation:getInvestigation(item.id),assistant:turn.message.content||"",proposals,usage:turn.usage,finishReason:turn.finishReason,notice:"Proposals are saved but have not been executed. Each step requires a fresh approval."});
+    return send(res,200,{investigation:getInvestigation(item.id),assistant:turn.message.content||"",proposals,usage:turn.usage,finishReason:turn.finishReason,notice:turn.usage.costUsd===null?"Provider did not report request cost; further model turns are blocked until cost accounting can be verified. Proposals are not executed.":"Proposals are saved but have not been executed. Each step requires a fresh approval."});
    }
    if(req.method==="GET"&&url.pathname==="/api/investigations")return send(res,200,{investigations:listInvestigations(50)});
    if(req.method==="GET"&&url.pathname.startsWith("/api/investigations/")){const id=url.pathname.slice("/api/investigations/".length);if(!/^[0-9a-f-]{36}$/i.test(id))return send(res,400,{error:"Invalid investigation id"});const item=getInvestigation(id);return item?send(res,200,{investigation:item}):send(res,404,{error:"Investigation not found"});}
