@@ -16,7 +16,7 @@ The target architecture and complete staged delivery scope are documented in [do
 - One-time server-side approvals bound to exact tool arguments; JSON Schema 2020-12 validation.
 - Sequential job execution with restart recovery (running jobs become interrupted, never silently replayed).
 - OpenRouter model listing and connectivity check.
-- AI Investigation Director creates bounded, reviewable plans using the live REA tool catalog; plan arguments are schema-validated and nothing executes automatically.
+- OpenRouter Investigation Director creates bounded plans and continues investigations with sequential tool proposals grounded in the live REA catalog.\n- Model-proposed REA operations are schema-validated, persisted with the conversation, and require a fresh exact-arguments approval before execution.\n- Durable investigation messages, steps, usage totals, and replayable progress events are stored in SQLite; the dashboard streams progress over authenticated SSE.\n- Provider-reported request cost is tracked as USD-denominated OpenRouter usage; missing cost data blocks further model turns, and reaching the configured budget stops subsequent turns.
 - Ubuntu 24.04, systemd, Nginx, and GitHub deployment instructions.
 - GitHub Actions syntax validation.
 
@@ -24,7 +24,7 @@ The target architecture and complete staged delivery scope are documented in [do
 
 The dashboard now invokes real advertised REA MCP tools. It does not invent a separate REA REST API. Select a tool, provide its JSON arguments, review the tool description, and submit it. Targets must already be accessible to the REA service account on the VPS.
 
-REA is an agent-facing toolkit: complex investigations normally involve an agent making a sequence of tool calls and interpreting returned Evidence. The Investigation Director currently produces reviewable plans only; it does not execute a model-generated tool loop. Run approved operations through the existing REA tool workflow. It does not yet upload files, stream partial output, cancel a running provider operation, or provide a natural-language investigation planner.
+REA is an agent-facing toolkit: complex investigations normally involve an agent making a sequence of tool calls and interpreting returned Evidence. The Investigation Director can continue a model-guided investigation, but model tool calls are proposals only. Each proposed REA operation must be reviewed and approved against its exact arguments before execution. Progress is persisted and streamed; this is not token-by-token model output. A request already in flight may finish above the configured usage budget; the budget stops later model turns rather than guaranteeing a hard per-request spend ceiling. OpenRouter reports request cost in credits within a USD-denominated credit system. Credit-purchase fees and payment-processing charges are separate from inference usage and are not included in the dashboard budget. The system does not yet upload files or cancel a running provider operation.
 
 REA's own platform and provider requirements apply. Consult the official [installation guide](https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md) and [MCP contracts](https://github.com/morluto/rea/blob/main/docs/reference/mcp-contracts.md).
 
