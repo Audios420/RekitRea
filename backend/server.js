@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import { listReaTools, callReaTool, closeReaClient } from "./rea-client.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const publicDir = join(root, "public");
@@ -16,26 +17,28 @@ const mime = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=u
 
 function event(type, message, level = "info") {
   events.unshift({ id: crypto.randomUUID(), type, message, level, at: new Date().toISOString() });
-  if (events.length > 80) events.pop();
+  if (events.length > 100) events.pop();
 }
 event("system", "REA Control Center API started", "success");
-event("integration", process.env.REA_ADAPTER_ENABLED === "true" ? "REA adapter marked enabled; verify runtime connectivity" : "REA adapter not connected — dashboard running in control-plane mode", "warning");
+event("integration", "REA MCP connection will initialize on first request", "info");
 
-function send(res, status, body, headers = {}) {
+function send(res, status, data, headers = {}) {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
-  res.end(JSON.stringify(body));
+  res.end(JSON.stringify(data));
 }
 function authorized(req) {
   if (!token) return process.env.NODE_ENV !== "production";
   const supplied = req.headers.authorization || "";
   const candidate = supplied.startsWith("Bearer ") ? supplied.slice(7) : "";
-  return candidate.length === token.length && crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(token));
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(token);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 async function body(req) {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 64_000) throw new Error("Request body too large");
+    if (raw.length > 128_000) throw new Error("Request body too large");
   }
   return raw ? JSON.parse(raw) : {};
 }
@@ -47,19 +50,55 @@ async function openRouterModels() {
   const data = await response.json();
   return { connected: true, models: (data.data || []).slice(0, 100).map(m => ({ id: m.id, name: m.name || m.id, context_length: m.context_length })) };
 }
+async function reaCatalog() {
+  const result = await listReaTools();
+  return (result.tools || []).map(tool => ({
+    name: tool.name,
+    description: tool.description || "",
+    inputSchema: tool.inputSchema || { type: "object", properties: {} },
+    annotations: tool.annotations || {}
+  }));
+}
+function publicJob(job) {
+  return { ...job };
+}
+async function executeJob(job) {
+  job.status = "running";
+  job.started_at = new Date().toISOString();
+  event("job", "REA tool started: " + job.tool, "info");
+  try {
+    const result = await callReaTool(job.tool, job.arguments);
+    job.result = result;
+    job.status = result?.isError ? "failed" : "completed";
+    job.finished_at = new Date().toISOString();
+    event("job", "REA tool " + job.status + ": " + job.tool, job.status === "completed" ? "success" : "warning");
+  } catch (error) {
+    job.status = "failed";
+    job.error = error.message || "REA tool call failed";
+    job.finished_at = new Date().toISOString();
+    event("job", "REA tool failed: " + job.error, "warning");
+  }
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://" + (req.headers.host || "localhost"));
   if (url.pathname.startsWith("/api/")) {
-    if (["POST", "PATCH", "DELETE"].includes(req.method) && !authorized(req)) return send(res, 401, { error: "Unauthorized" });
+    if (url.pathname !== "/api/health" && !authorized(req)) return send(res, 401, { error: "Unauthorized" });
     try {
       if (req.method === "GET" && url.pathname === "/api/health") {
         return send(res, 200, { ok: true, service: "rea-control-center", uptime_seconds: Math.floor((Date.now() - startedAt) / 1000), timestamp: new Date().toISOString() });
       }
       if (req.method === "GET" && url.pathname === "/api/status") {
-        return send(res, 200, { service: "online", adapter: process.env.REA_ADAPTER_ENABLED === "true" ? "configured_unverified" : "not_connected", openrouter: Boolean(process.env.OPENROUTER_API_KEY), jobs: jobs.length, uptime_seconds: Math.floor((Date.now() - startedAt) / 1000) });
+        let rea = { connected: false, tools: 0, error: null };
+        try { const tools = await reaCatalog(); rea = { connected: true, tools: tools.length, error: null }; }
+        catch (error) { rea.error = error.message || "Unable to connect to REA"; }
+        return send(res, 200, { service: "online", adapter: rea.connected ? "connected" : "disconnected", rea, openrouter: Boolean(process.env.OPENROUTER_API_KEY), jobs: jobs.length, uptime_seconds: Math.floor((Date.now() - startedAt) / 1000) });
       }
-      if (req.method === "GET" && url.pathname === "/api/jobs") return send(res, 200, { jobs });
+      if (req.method === "GET" && url.pathname === "/api/rea/tools") {
+        const tools = await reaCatalog();
+        return send(res, 200, { connected: true, tools });
+      }
+      if (req.method === "GET" && url.pathname === "/api/jobs") return send(res, 200, { jobs: jobs.map(publicJob) });
       if (req.method === "GET" && url.pathname === "/api/events") return send(res, 200, { events });
       if (req.method === "GET" && url.pathname === "/api/models") {
         const result = await openRouterModels();
@@ -67,14 +106,31 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === "POST" && url.pathname === "/api/jobs") {
         const input = await body(req);
-        const target = String(input.target || "").trim();
-        const task = String(input.task || "").trim();
-        if (!target || !task) return send(res, 400, { error: "Both target and task are required" });
-        if (target.length > 500 || task.length > 5000) return send(res, 400, { error: "Input exceeds allowed length" });
-        const job = { id: crypto.randomUUID(), target, task, model: String(input.model || "openrouter/auto"), status: "queued", created_at: new Date().toISOString(), note: "Queued locally. Connect the REA adapter before expecting execution." };
+        const toolName = String(input.tool || "").trim();
+        const args = input.arguments ?? {};
+        if (!toolName || !args || typeof args !== "object" || Array.isArray(args)) return send(res, 400, { error: "Select a REA tool and provide a JSON object of arguments" });
+        const tools = await reaCatalog();
+        const selected = tools.find(tool => tool.name === toolName);
+        if (!selected) return send(res, 400, { error: "Unknown REA tool. Refresh the tool catalog and select an advertised tool." });
+        const readOnly = selected.annotations.readOnlyHint === true;
+        const destructive = selected.annotations.destructiveHint === true;
+        if ((!readOnly || destructive) && input.confirmNonReadOnly !== true) {
+          return send(res, 409, { needs_confirmation: true, error: "This tool is not explicitly marked read-only. Confirm the operation before running it.", tool: selected.name });
+        }
+        const job = {
+          id: crypto.randomUUID(),
+          tool: toolName,
+          arguments: args,
+          status: "queued",
+          created_at: new Date().toISOString(),
+          result: null,
+          error: null
+        };
         jobs.unshift(job);
-        event("job", "Job queued for " + target, "warning");
-        return send(res, 202, { job });
+        if (jobs.length > 50) jobs.pop();
+        event("job", "REA tool queued: " + toolName, "warning");
+        void executeJob(job);
+        return send(res, 202, { job: publicJob(job) });
       }
       if (req.method === "POST" && url.pathname === "/api/openrouter/test") {
         const input = await body(req);
@@ -89,7 +145,7 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res, 404, { error: "API route not found" });
     } catch (error) {
-      return send(res, 400, { error: error.message || "Request failed" });
+      return send(res, 502, { error: error.message || "Request failed" });
     }
   }
 
@@ -109,4 +165,4 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, host, () => console.log("REA Control Center listening on http://" + host + ":" + port));
-process.on("SIGTERM", () => server.close(() => process.exit(0)));
+process.on("SIGTERM", async () => { await closeReaClient().catch(() => {}); server.close(() => process.exit(0)); });
