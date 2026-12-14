@@ -6,7 +6,10 @@ This is the target scope. Work is delivered as reviewable feature branches and p
 - [x] Stop passing the entire dashboard environment to the REA child process.
 - [ ] Add a narrow explicit allowlist for provider environment variables and document it.
 - [ ] Fix static path containment and validate request sizes/content types.
-- [ ] Replace client-side confirmation booleans with server-issued, one-time approvals.
+- [x] Replace client-side confirmation booleans with server-issued, one-time approvals bound to exact tool/argument hashes.
+- [x] Persist jobs, events, approvals, and audit records in SQLite.
+- [x] Validate tool arguments using JSON Schema 2020-12.
+- [x] Mark in-progress jobs interrupted after restart; do not automatically replay them.
 - [ ] Validate REA tool arguments against advertised schemas.
 - [ ] Remove hardcoded health score and illustrative telemetry from production status.
 - [ ] Add tests for authentication, authorization, input validation, and process environment isolation.
