@@ -141,7 +141,7 @@ const server=http.createServer(async(req,res)=>{
     if(!item)return send(res,404,{error:"Investigation not found"});
     if(item.status==="failed")return send(res,409,{error:"Investigation has failed and cannot continue"});
     if(item.used_tokens>=item.max_tokens)return send(res,429,{error:"Investigation token budget exhausted"});
-    if(item.used_cost_usd>=item.max_cost_usd)return send(res,429,{error:"Investigation cost budget exhausted"});
+    if(item.status==="cost_unverified"||item.used_cost_usd>=item.max_cost_usd)return send(res,429,{error:"Investigation cost budget is unavailable or exhausted"});
     setInvestigationStatus(item.id,"running");
     const tools=await reaCatalog(),messages=listInvestigationMessages(item.id);
     if(!messages.length){
