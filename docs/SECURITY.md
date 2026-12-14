@@ -3,6 +3,7 @@
 - The dashboard is a control-plane UI, not a general-purpose terminal.
 - All API routes except the basic health probe require a bearer token in production.
 - Keep the dashboard behind HTTPS. Consider VPN or IP allowlisting for administrative access.
+- The REA MCP child process receives only a small baseline environment (PATH, HOME, temp and locale variables). Additional provider credentials must be explicitly named in REA_CHILD_ENV_ALLOWLIST as a comma-separated list. Never add DASHBOARD_TOKEN or OPENROUTER_API_KEY.
 - The REA MCP child process inherits the operating-system permissions of the dashboard service account. Use a dedicated unprivileged account and a restricted analysis workspace.
 - Do not expose arbitrary shell execution endpoints.
 - The API accepts only tool names advertised by the live REA MCP server. Tools not explicitly annotated read-only require the dashboard's explicit confirmation flag.
