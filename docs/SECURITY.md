@@ -12,5 +12,5 @@
 - Rotate credentials immediately if exposed.
 - Restrict REA's file access to an explicit workspace. Do not mount SSH keys, application secrets, or unrelated user directories into its workspace.
 - Jobs, events, approvals, and audit events are persisted in SQLite. A running job is marked interrupted on process restart and is not automatically replayed. Back up the SQLite database and its WAL files consistently.
-- The direct tool runner does not yet provide multi-user identity, persistent audit storage, streamed logs, cancellation, or conversational agent planning. Add these before broad or shared production use.
+- The direct tool runner does not yet provide multi-user identity, streamed logs, cancellation, or conversational agent planning. Add these before broad or shared production use.
 - The UI health indicator reports API/MCP connectivity; it is not a measured CPU, memory, disk or provider-health score.
