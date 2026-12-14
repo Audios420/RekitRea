@@ -12,7 +12,9 @@ The target architecture and complete staged delivery scope are documented in [do
 - Live dashboard health, KPI cards, activity feed, and analysis job history.
 - Node.js API with a persistent stdio MCP client that launches the official `rea-agents` package.
 - Live discovery of the REA MCP tool catalog and generic tool invocation.
-- Non-read-only tools require an explicit confirmation checkbox.
+- Durable SQLite job, event, approval, and audit storage.
+- One-time server-side approvals bound to exact tool arguments; JSON Schema 2020-12 validation.
+- Sequential job execution with restart recovery (running jobs become interrupted, never silently replayed).
 - Optional server-side OpenRouter connectivity check and model listing.
 - Ubuntu 24.04, systemd, Nginx, and GitHub deployment instructions.
 - GitHub Actions syntax validation.
@@ -21,7 +23,7 @@ The target architecture and complete staged delivery scope are documented in [do
 
 The dashboard now invokes real advertised REA MCP tools. It does not invent a separate REA REST API. Select a tool, provide its JSON arguments, review the tool description, and submit it. Targets must already be accessible to the REA service account on the VPS.
 
-REA is an agent-facing toolkit: complex investigations normally involve an agent making a sequence of tool calls and interpreting returned Evidence. This version is a direct MCP tool runner, not yet a conversational OpenRouter agent/planner. It also does not upload files, persist jobs across restarts, stream partial output, or cancel a running provider operation.
+REA is an agent-facing toolkit: complex investigations normally involve an agent making a sequence of tool calls and interpreting returned Evidence. This version is a direct MCP tool runner, not yet a conversational OpenRouter agent/planner. It does not yet upload files, stream partial output, cancel a running provider operation, or provide a natural-language investigation planner.
 
 REA's own platform and provider requirements apply. Consult the official [installation guide](https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md) and [MCP contracts](https://github.com/morluto/rea/blob/main/docs/reference/mcp-contracts.md).
 
