@@ -135,7 +135,7 @@ const server=http.createServer(async(req,res)=>{
     recordEvent("investigation","AI investigation plan created: "+plan.title,"success");
     return send(res,201,{plan});
    }
-   const continueMatch=url.pathname.match(/^\\/api\\/investigations\\/([0-9a-f-]{36})\\/continue$/i);
+   const continueMatch=url.pathname.match(/^\/api\/investigations\/([0-9a-f-]{36})\/continue$/i);
    if(req.method==="POST"&&continueMatch){
     const input=await body(req),item=getInvestigation(continueMatch[1]);
     if(!item)return send(res,404,{error:"Investigation not found"});
