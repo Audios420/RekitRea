@@ -41,6 +41,7 @@ Create `/etc/rekitrea/control-center.env` with:
 - `HOST=127.0.0.1`
 - `PORT=3000`
 - `DATA_DIR=/opt/rekitrea/data`
+- `DATA_DIR=/opt/rekitrea/data`
 - `NODE_ENV=production`
 - `DASHBOARD_TOKEN=<long random value>`
 - `REA_MCP_COMMAND=npx`
@@ -51,6 +52,8 @@ Keep the REA package pinned. Upgrade it deliberately after reviewing upstream re
 
 ```bash
 chmod 600 /etc/rekitrea/control-center.env
+chown -R rea:rea /opt/rekitrea/data
+chmod 700 /opt/rekitrea/data
 chown -R rea:rea /opt/rekitrea/data
 chmod 700 /opt/rekitrea/data
 cd /opt/rekitrea
