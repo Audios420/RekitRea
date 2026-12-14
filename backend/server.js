@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, resolve, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
 import Ajv from "ajv/dist/2020.js";
 import { listReaTools, callReaTool, closeReaClient } from "./rea-client.js";
 import { createInvestigationPlan } from "./investigation-director.js";
@@ -98,6 +99,7 @@ const server=http.createServer(async(req,res)=>{
   if(url.pathname!=="/api/health"&&!authorized(req))return send(res,401,{error:"Unauthorized"});
   try {
    if(req.method==="GET"&&url.pathname==="/api/health")return send(res,200,{ok:true,service:"rea-control-center",uptime_seconds:Math.floor((Date.now()-startedAt)/1000),timestamp:new Date().toISOString()});
+   if(req.method==="GET"&&url.pathname==="/api/updates") { const local=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8",timeout:5000}).trim(); const response=await fetch("https://api.github.com/repos/Audios420/RekitRea/commits/main",{headers:{"Accept":"application/vnd.github+json","User-Agent":"REA-Control-Center"},signal:AbortSignal.timeout(10000)}); if(!response.ok)return send(res,502,{error:"Unable to check GitHub updates ("+response.status+")"}); const latest=await response.json(); if(!/^[a-f0-9]{40}$/.test(latest.sha||"")||!latest.commit)return send(res,502,{error:"GitHub returned an invalid main-branch commit response"}); return send(res,200,{current:local,latest:latest.sha,available:local!==latest.sha,commit:latest.commit.message,author:latest.commit.author?.name||"Unknown",date:latest.commit.author?.date||null,url:latest.html_url}); }
    if(req.method==="GET"&&url.pathname==="/api/status") {
     let rea={connected:false,tools:0,error:null};
     try{const tools=await reaCatalog();rea={connected:true,tools:tools.length,error:null};}catch(error){rea.error=error.message||"Unable to connect to REA";}
