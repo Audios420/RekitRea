@@ -1,7 +1,7 @@
 name: Validate REA Control Center
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: [main, "feature/**", "feat/**"]
   pull_request:
     branches: [main]
 permissions:
@@ -14,5 +14,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --ignore-scripts --no-audit --no-fund
-      - run: npm run check
+      - run: npm install --no-audit --no-fund
+      - run: npm run verify
