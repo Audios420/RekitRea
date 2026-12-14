@@ -1,0 +1,11 @@
+{
+  "name": "rekit-rea-control-center",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "start": "node backend/server.js",
+    "check": "node --check backend/server.js && node --check public/app.js"
+  }
+}
