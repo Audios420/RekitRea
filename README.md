@@ -2,6 +2,10 @@
 
 A mobile-friendly dashboard and authenticated API for operating the official REA MCP server on a Linux VPS.
 
+## REA Control Center 2.0
+
+The target architecture and complete staged delivery scope are documented in [docs/ARCHITECTURE-2.0.md](docs/ARCHITECTURE-2.0.md) and [docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md). The first hardening pass isolates the REA MCP subprocess environment and fixes static-file path containment. The remaining roadmap items are planned, not yet live.
+
 ## Current implementation
 
 - Dark engineering overview inspired by the supplied SentinelOps layout.

@@ -1,6 +1,6 @@
 import http from "node:http";
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { extname, join, resolve, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import { listReaTools, callReaTool, closeReaClient } from "./rea-client.js";
@@ -151,9 +151,9 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405); return res.end(); }
   const requested = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname.slice(1));
-  const safe = normalize(requested).replace(/^([.][.][/\\])+/, "");
-  const file = join(publicDir, safe);
-  if (!file.startsWith(publicDir)) { res.writeHead(403); return res.end(); }
+  const file = resolve(publicDir, requested);
+  const rel = relative(publicDir, file);
+  if (rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) { res.writeHead(403); return res.end(); }
   try {
     const data = await readFile(file);
     res.writeHead(200, { "content-type": mime[extname(file)] || "application/octet-stream", "cache-control": "no-cache" });
