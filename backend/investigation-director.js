@@ -126,7 +126,8 @@ export async function createInvestigationPlan({ prompt, model, maxSteps, maxToke
     usage: {
       promptTokens: Number(data.usage?.prompt_tokens || 0),
       completionTokens: Number(data.usage?.completion_tokens || 0),
-      totalTokens: Number(data.usage?.total_tokens || 0)
+      totalTokens: Number(data.usage?.total_tokens || 0),
+      costUsd: Number.isFinite(Number(data.usage?.cost)) ? Number(data.usage.cost) : null
     },
     execution: "not_started"
   };
