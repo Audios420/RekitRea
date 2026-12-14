@@ -141,7 +141,6 @@ const server=http.createServer(async(req,res)=>{
     if(!item)return send(res,404,{error:"Investigation not found"});
     if(item.status==="failed")return send(res,409,{error:"Investigation has failed and cannot continue"});if(item.status==="cost_unverified"||item.status==="budget_exhausted"||item.used_cost_usd>=item.max_cost_usd)return send(res,429,{error:"Investigation model budget is unavailable or exhausted"});if(item.steps.some(step=>step.tool_call_id&&(step.status==="pending"||step.status==="awaiting_approval"||step.status==="running")))return send(res,409,{error:"Review and resolve outstanding proposed tool steps before continuing"});
     if(item.used_tokens>=item.max_tokens)return send(res,429,{error:"Investigation token budget exhausted"});
-    if(item.status==="cost_unverified"||item.used_cost_usd>=item.max_cost_usd)return send(res,429,{error:"Investigation cost budget is unavailable or exhausted"});
     setInvestigationStatus(item.id,"running");recordInvestigationEvent(item.id,"turn.started","Investigation model turn started","info");
     const tools=await reaCatalog(),messages=listInvestigationMessages(item.id);
     if(!messages.length){
@@ -155,12 +154,12 @@ const server=http.createServer(async(req,res)=>{
     const proposals=[];
     for(const call of turn.message.tool_calls){
      const name=String(call.function?.name||""),tool=tools.find(entry=>entry.name===name);
-     if(!tool)return send(res,422,{error:"Model proposed a tool that is not in the live REA catalog"});
+     if(!tool){setInvestigationStatus(item.id,"failed");return send(res,422,{error:"Model proposed a tool that is not in the live REA catalog"});}
      let args;
-     try{args=JSON.parse(call.function?.arguments||"{}");}catch{return send(res,422,{error:"Model proposed malformed tool arguments"});}
-     if(!args||typeof args!=="object"||Array.isArray(args))return send(res,422,{error:"Model tool arguments must be a JSON object"});
+     try{args=JSON.parse(call.function?.arguments||"{}");}catch{setInvestigationStatus(item.id,"failed");return send(res,422,{error:"Model proposed malformed tool arguments"});}
+     if(!args||typeof args!=="object"||Array.isArray(args)){setInvestigationStatus(item.id,"failed");return send(res,422,{error:"Model tool arguments must be a JSON object"});}
      const schemaError=validateSchema(args,tool.inputSchema,tool.name);
-     if(schemaError)return send(res,422,{error:"Model proposal rejected by live schema: "+schemaError});
+     if(schemaError){setInvestigationStatus(item.id,"failed");return send(res,422,{error:"Model proposal rejected by live schema: "+schemaError});}
      proposals.push({name,arguments:args,callId:call.id});
     }
     const savedProposals=commitInvestigationTurn(item.id,turn.message,proposals);
