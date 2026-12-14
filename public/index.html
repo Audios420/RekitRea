@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020"><title>REA · Engineering Overview</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">R</div><div><strong>REA</strong><small>Reverse Engineer Anything</small></div></div>
+    <nav>
+      <a class="active" href="#overview">◫ <span>Dashboard</span></a>
+      <a href="#jobs">⌘ <span>Job Manager</span></a>
+      <a href="#activity">◉ <span>Activity</span></a>
+      <a href="#integrations">⌁ <span>Integrations</span></a>
+      <a href="#settings">⚙ <span>Settings</span></a>
+    </nav>
+    <div class="side-bottom"><span class="pulse-dot"></span> Control plane active</div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div class="crumb">Workspace <span>/</span> Overview</div><div class="top-right"><span id="connection" class="connection"><i></i> Connecting</span><button class="icon-button" aria-label="Notifications">♧</button><div class="avatar">A</div></div></header>
+    <section class="page-head" id="overview"><div><div class="eyebrow">REAL-TIME OPERATIONS</div><h1>Engineering Overview <span class="live-tag">LIVE</span></h1><p>Monitor REA services, analysis jobs, model connectivity and system activity.</p></div><button class="primary" id="new-job">＋ New analysis</button></section>
+    <section class="health-panel">
+      <div class="health-copy"><div class="status-line"><span class="status-pill" id="health-pill">CHECKING</span><span class="muted">Updated just now</span></div><h2>System Health Pulse</h2><p id="health-message">Checking API and integration status…</p><div class="health-stats"><span>◉ <b id="api-state">API checking</b></span><span>⌁ <b id="rea-state">REA not connected</b></span><span>✧ <b id="model-state">OpenRouter unknown</b></span></div></div>
+      <div class="pulse-ring"><div><strong id="health-score">--</strong><small>HEALTH</small></div></div>
+    </section>
+    <section class="metrics">
+      <article class="metric"><div class="metric-label">API STATUS <span class="metric-icon green">✓</span></div><strong id="metric-api">—</strong><small>Control plane availability</small></article>
+      <article class="metric"><div class="metric-label">QUEUED JOBS <span class="metric-icon red">△</span></div><strong id="metric-jobs">0</strong><small>Awaiting REA adapter</small></article>
+      <article class="metric"><div class="metric-label">MODEL ACCESS <span class="metric-icon amber">⌁</span></div><strong id="metric-model">—</strong><small>OpenRouter connectivity</small></article>
+      <article class="metric"><div class="metric-label">UPTIME <span class="metric-icon violet">↗</span></div><strong id="metric-uptime">—</strong><small>Since API start</small></article>
+    </section>
+    <section class="content-grid">
+      <article class="panel pipeline"><div class="panel-head"><div><h3>Operations Activity</h3><p>Recent control-plane events</p></div><span class="mini-badge">LIVE FEED</span></div><div class="chart-wrap"><div class="chart-y"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div><svg viewBox="0 0 640 210" preserveAspectRatio="none" role="img" aria-label="Decorative activity trend"><defs><linearGradient id="fillA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#14d6a0" stop-opacity=".22"/><stop offset="1" stop-color="#14d6a0" stop-opacity="0"/></linearGradient></defs><path class="gridline" d="M0 20H640 M0 62H640 M0 104H640 M0 146H640 M0 188H640"/><path class="area" d="M0 160 C35 155 40 80 80 94 S130 168 170 125 S210 65 250 100 S295 158 330 85 S370 45 400 110 S445 170 475 96 S520 65 545 125 S600 155 640 70 L640 200 L0 200Z"/><path class="line" d="M0 160 C35 155 40 80 80 94 S130 168 170 125 S210 65 250 100 S295 158 330 85 S370 45 400 110 S445 170 475 96 S520 65 545 125 S600 155 640 70"/><path class="line-red" d="M0 184 C60 178 90 188 130 172 S190 183 230 176 S300 186 350 166 S420 188 470 175 S540 185 580 164 S620 177 640 150"/></svg></div><div class="chart-legend"><span><i class="legend-green"></i> Service pulse (illustrative)</span><span><i class="legend-red"></i> Alerts (illustrative)</span></div></article>
+      <article class="panel activity" id="activity"><div class="panel-head"><div><h3>Live Activity</h3><p>Latest system events</p></div><span class="online"><i></i> REAL-TIME</span></div><div id="events" class="event-list"><div class="empty">Loading activity…</div></div></article>
+    </section>
+    <section class="panel jobs-panel" id="jobs"><div class="panel-head"><div><h3>Analysis Jobs</h3><p>Recent jobs submitted to the control plane</p></div><button class="secondary" id="refresh">↻ Refresh</button></div><div class="table-scroll"><table><thead><tr><th>TARGET</th><th>TASK</th><th>MODEL</th><th>STATUS</th><th>CREATED</th></tr></thead><tbody id="jobs-table"><tr><td colspan="5" class="empty">No jobs yet. Create an analysis to get started.</td></tr></tbody></table></div></section>
+    <section class="panel integrations" id="integrations"><div class="panel-head"><div><h3>Integrations</h3><p>Connection state reported by the backend</p></div></div><div class="integration-row"><div class="integration-icon">R</div><div><strong>REA runtime adapter</strong><small id="integration-rea">Not connected. Analysis execution is not enabled.</small></div><span class="state warn" id="state-rea">NOT CONNECTED</span></div><div class="integration-row"><div class="integration-icon purple">✧</div><div><strong>OpenRouter</strong><small id="integration-model">API key not configured</small></div><span class="state warn" id="state-model">NOT CONFIGURED</span></div><div class="integration-row"><div class="integration-icon">GH</div><div><strong>GitHub source</strong><small>Audios420/RekitRea · deployment by reviewed commits</small></div><span class="state good">CONNECTED</span></div></section>
+    <footer>REA CONTROL CENTER <span>·</span> VPS CONTROL PLANE <span>·</span> <span id="footer-time">—</span></footer>
+  </main>
+</div>
+<div class="modal-backdrop" id="modal" hidden><form class="modal" id="job-form"><div class="modal-head"><div><span class="eyebrow">NEW WORK ITEM</span><h2>Start an analysis</h2></div><button type="button" class="icon-button" id="close-modal">×</button></div><label>Target<input name="target" placeholder="Repository, file, URL or project" required maxlength="500"></label><label>Task description<textarea name="task" placeholder="Describe what REA should investigate…" required maxlength="5000"></textarea></label><label>Model<select name="model"><option value="openrouter/auto">OpenRouter Auto</option></select></label><p class="form-note">This creates a local queued job. Actual analysis requires the REA runtime adapter to be installed and connected.</p><div class="modal-actions"><button type="button" class="secondary" id="cancel-modal">Cancel</button><button class="primary" type="submit">Queue analysis</button></div><div id="form-message" role="status"></div></form></div>
+<script src="/app.js" defer></script>
+</body></html>
