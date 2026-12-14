@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, resolve, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import Ajv from "ajv/dist/2020.js";
 import { listReaTools, callReaTool, closeReaClient } from "./rea-client.js";
 import { recordEvent, listEvents, audit, listAudit, createJob, getJob, listJobs, queuedJobs, setJobRunning, finishJob, failJob, interruptRunningJobs, createApproval, consumeApproval, closeStore } from "./store.js";
 
@@ -15,6 +16,8 @@ const token=process.env.DASHBOARD_TOKEN||"";
 const startedAt=Date.now();
 const mime={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml"};
 let workerActive=false;
+const schemaValidator=new Ajv({allErrors:true,strict:false,validateFormats:false});
+const schemaCache=new Map();
 const MAX_BODY=128_000;
 const MAX_RESULT=500_000;
 
@@ -46,38 +49,15 @@ async function body(req) {
  }
  try{return raw?JSON.parse(raw):{};}catch{throw Object.assign(new Error("Malformed JSON body"),{status:400});}
 }
-function validateSchema(value,schema,path="$",depth=0) {
- if(depth>20)return "Schema nesting limit exceeded at "+path;
- if(!schema||typeof schema!=="object")return null;
- if(schema.enum&&!schema.enum.some(x=>JSON.stringify(x)===JSON.stringify(value)))return path+" must match an allowed value";
- const type=schema.type;
- if(type==="object"||(type===undefined&&schema.properties&&value&&typeof value==="object"&&!Array.isArray(value))) {
-  if(!value||typeof value!=="object"||Array.isArray(value))return path+" must be an object";
-  for(const key of schema.required||[])if(!Object.prototype.hasOwnProperty.call(value,key))return path+"."+key+" is required";
-  if(schema.additionalProperties===false)for(const key of Object.keys(value))if(!schema.properties||!Object.prototype.hasOwnProperty.call(schema.properties,key))return path+"."+key+" is not allowed";
-  for(const [key,child] of Object.entries(schema.properties||{}))if(Object.prototype.hasOwnProperty.call(value,key)){const err=validateSchema(value[key],child,path+"."+key,depth+1);if(err)return err;}
- } else if(type==="array") {
-  if(!Array.isArray(value))return path+" must be an array";
-  if(schema.minItems!==undefined&&value.length<schema.minItems)return path+" has too few items";
-  if(schema.maxItems!==undefined&&value.length>schema.maxItems)return path+" has too many items";
-  if(schema.items)for(let i=0;i<value.length;i++){const err=validateSchema(value[i],schema.items,path+"["+i+"]",depth+1);if(err)return err;}
- } else if(type==="string") {
-  if(typeof value!=="string")return path+" must be a string";
-  if(schema.minLength!==undefined&&value.length<schema.minLength)return path+" is too short";
-  if(schema.maxLength!==undefined&&value.length>schema.maxLength)return path+" is too long";
-  if(schema.pattern){try{if(!new RegExp(schema.pattern).test(value))return path+" has an invalid format";}catch{}}
- } else if(type==="integer") {
-  if(!Number.isInteger(value))return path+" must be an integer";
- } else if(type==="number") {
-  if(typeof value!=="number"||!Number.isFinite(value))return path+" must be a finite number";
- } else if(type==="boolean"&&typeof value!=="boolean")return path+" must be a boolean";
- else if(type==="null"&&value!==null)return path+" must be null";
- if((type==="number"||type==="integer")&&typeof value==="number") {
-  if(schema.minimum!==undefined&&value<schema.minimum)return path+" is below the minimum";
-  if(schema.maximum!==undefined&&value>schema.maximum)return path+" exceeds the maximum";
- }
- return null;
+function validateSchema(value,schema,key) {
+ try {
+  let validate=schemaCache.get(key);
+  if(!validate){validate=schemaValidator.compile(schema||{type:'object'});schemaCache.set(key,validate);}
+  if(validate(value))return null;
+  return (validate.errors||[]).slice(0,8).map(e=>(e.instancePath||'$')+' '+e.message).join('; ');
+ } catch(error) { return 'Tool schema could not be validated safely: '+error.message; }
 }
+
 async function reaCatalog() {
  const result=await listReaTools();
  return (result.tools||[]).map(tool=>({name:tool.name,description:tool.description||"",inputSchema:tool.inputSchema||{type:"object",properties:{}},annotations:tool.annotations||{}}));
@@ -142,7 +122,7 @@ const server=http.createServer(async(req,res)=>{
     if(!toolName||!args||typeof args!=="object"||Array.isArray(args))return send(res,400,{error:"Tool and JSON object arguments are required"});
     const tools=await reaCatalog(),selected=tools.find(t=>t.name===toolName);
     if(!selected)return send(res,400,{error:"Unknown REA tool"});
-    const schemaError=validateSchema(args,selected.inputSchema);
+    const schemaError=validateSchema(args,selected.inputSchema,selected.name);
     if(schemaError)return send(res,400,{error:"Invalid tool arguments: "+schemaError});
     const approval=createApproval(toolName,args);
     audit("approval.requested",approval.id,{tool:toolName});
