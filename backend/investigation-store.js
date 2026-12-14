@@ -1,7 +1,11 @@
 import Database from "better-sqlite3";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
+import { mkdirSync, chmodSync } from "node:fs";
 import crypto from "node:crypto";
-const db = new Database(resolve(process.env.DATA_DIR || "./data", "control-center.sqlite"));
+const dbPath=resolve(process.env.DATA_DIR || "./data", "control-center.sqlite");
+mkdirSync(dirname(dbPath),{recursive:true,mode:0o700});
+const db = new Database(dbPath);
+chmodSync(dbPath,0o600);
 db.pragma("foreign_keys = ON");
 db.exec(`CREATE TABLE IF NOT EXISTS investigations (id TEXT PRIMARY KEY, title TEXT NOT NULL, objective TEXT NOT NULL, prompt TEXT NOT NULL, model TEXT NOT NULL, status TEXT NOT NULL, plan_json TEXT NOT NULL, max_tokens INTEGER NOT NULL, used_tokens INTEGER NOT NULL DEFAULT 0, max_cost_usd REAL NOT NULL, used_cost_usd REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS investigation_steps (id TEXT PRIMARY KEY, investigation_id TEXT NOT NULL REFERENCES investigations(id) ON DELETE CASCADE, position INTEGER NOT NULL, tool TEXT NOT NULL, arguments_json TEXT NOT NULL, status TEXT NOT NULL, approval_id TEXT, result_json TEXT, error TEXT, updated_at TEXT NOT NULL, UNIQUE(investigation_id, position)); CREATE INDEX IF NOT EXISTS investigations_updated ON investigations(updated_at DESC);`);
 const now=()=>new Date().toISOString();
