@@ -7,6 +7,7 @@ import { join } from "node:path";
 const dir=mkdtempSync(join(tmpdir(),"rea-store-test-"));
 process.env.DATA_DIR=dir;
 const store=await import("../backend/store.js");
+const investigations=await import("../backend/investigation-store.js");
 
 test("jobs persist and approval is bound to exact arguments and one use",()=>{
  const job=store.createJob("sample_tool",{path:"/workspace/sample.bin"});
@@ -23,6 +24,18 @@ test("running jobs are marked interrupted rather than replayed after restart",()
  store.setJobRunning(job.id);
  assert.equal(store.interruptRunningJobs(),1);
  assert.equal(store.getJob(job.id).status,"interrupted");
+});
+
+test("investigation remains active until every step completes",()=>{
+ const plan={id:"investigation-status-test",title:"Status test",objective:"Verify aggregate status",model:"test-model",steps:[{id:"step-1",tool:"read_one",arguments:{}},{id:"step-2",tool:"read_two",arguments:{}}],usage:{totalTokens:12}};
+ const saved=investigations.saveInvestigation(plan,{prompt:"test",maxTokens:1000,maxCostUsd:0.5});
+ assert.equal(saved.status,"planned");
+ investigations.setInvestigationStep(saved.id,0,"awaiting_approval");
+ assert.equal(investigations.getInvestigation(saved.id).status,"awaiting_approval");
+ investigations.setInvestigationStep(saved.id,0,"completed",{result:{ok:true}});
+ assert.equal(investigations.getInvestigation(saved.id).status,"running");
+ investigations.setInvestigationStep(saved.id,1,"completed",{result:{ok:true}});
+ assert.equal(investigations.getInvestigation(saved.id).status,"completed");
 });
 
 test.after(()=>{store.closeStore();rmSync(dir,{recursive:true,force:true});});
