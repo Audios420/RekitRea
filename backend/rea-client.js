@@ -1,5 +1,5 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 let clientPromise;
 let connectedClient;
@@ -27,9 +27,10 @@ export async function getReaClient() {
           Object.entries(process.env).filter(([, value]) => typeof value === "string")
         )
       });
+      // REA's current MCP protocol uses the modern 2026-era discovery handshake.
       const client = new Client(
         { name: "rekit-rea-control-center", version: "0.2.0" },
-        { capabilities: {} }
+        { versionNegotiation: { mode: "auto" } }
       );
       transport.onerror = (error) => {
         console.error("[rea-mcp] transport error:", error.message);
