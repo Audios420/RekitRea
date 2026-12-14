@@ -1,29 +1,37 @@
 # REA Control Center
 
-A mobile-friendly control dashboard and API starter for operating REA on a VPS.
+A mobile-friendly dashboard and authenticated API for operating the official REA MCP server on a Linux VPS.
 
 ## Current implementation
 
 - Dark engineering overview inspired by the supplied SentinelOps layout.
-- Live health pulse, KPI cards, CI/pipeline-style activity chart, and live activity feed.
-- Node.js API with health, status, jobs, events, and model endpoints.
-- Optional OpenRouter model listing and chat connectivity test.
-- Bearer-token protection for API operations.
-- Deployment examples for Ubuntu 24.04, systemd, and Nginx.
-- GitHub Actions validation workflow.
+- Live dashboard health, KPI cards, activity feed, and analysis job history.
+- Node.js API with a persistent stdio MCP client that launches the official `rea-agents` package.
+- Live discovery of the REA MCP tool catalog and generic tool invocation.
+- Non-read-only tools require an explicit confirmation checkbox.
+- Optional server-side OpenRouter connectivity check and model listing.
+- Ubuntu 24.04, systemd, Nginx, and GitHub deployment instructions.
+- GitHub Actions syntax validation.
 
-> **Important:** The dashboard/API is a control-plane starter. It does not claim that REA analysis is running until the REA adapter is connected and configured. Job submission currently records jobs in the local queue and reports adapter status clearly.
+## Important behavior
+
+The dashboard now invokes real advertised REA MCP tools. It does not invent a separate REA REST API. Select a tool, provide its JSON arguments, review the tool description, and submit it. Targets must already be accessible to the REA service account on the VPS.
+
+REA is an agent-facing toolkit: complex investigations normally involve an agent making a sequence of tool calls and interpreting returned Evidence. This version is a direct MCP tool runner, not yet a conversational OpenRouter agent/planner. It also does not upload files, persist jobs across restarts, stream partial output, or cancel a running provider operation.
+
+REA's own platform and provider requirements apply. Consult the official [installation guide](https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md) and [MCP contracts](https://github.com/morluto/rea/blob/main/docs/reference/mcp-contracts.md).
 
 ## Requirements
 
-- Node.js 22.19+ (Node.js 24 LTS recommended)
-- npm
-- Ubuntu 24.04+ for the supplied VPS deployment examples
+- Node.js 22.23.4+ (22.x), 24.22.1+ (24.x), or 26.12.1+ as required by current REA documentation.
+- npm and `ps` (procps on Ubuntu).
+- Linux provider dependencies only for the analysis types you intend to use.
 
 ## Local development
 
 ```bash
 cp .env.example .env
+npm install
 npm start
 ```
 
@@ -31,7 +39,7 @@ Open http://localhost:3000. Set a strong `DASHBOARD_TOKEN` before exposing the s
 
 ## Configuration
 
-See [.env.example](.env.example) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+See [.env.example](.env.example), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), and [docs/SECURITY.md](docs/SECURITY.md).
 
 ## GitHub deployment flow
 
@@ -39,8 +47,8 @@ Push dashboard/backend changes to a feature branch, open a pull request, let Act
 
 ## Security
 
-- Keep `DASHBOARD_TOKEN`, `OPENROUTER_API_KEY`, and other secrets in the VPS environment, not Git.
+- Keep `DASHBOARD_TOKEN`, `OPENROUTER_API_KEY`, and any provider credentials in the VPS environment, not Git.
 - Put the service behind HTTPS (Nginx + Let's Encrypt).
 - Restrict inbound access to the dashboard where practical.
-- Do not expose an unrestricted shell or REA execution endpoint to the public internet.
+- Do not expose an unrestricted shell or unauthenticated REA tool endpoint to the public internet.
 - Review [docs/SECURITY.md](docs/SECURITY.md) before deployment.

@@ -1,11 +1,15 @@
 # Security and Operational Boundaries
 
 - The dashboard is a control-plane UI, not a general-purpose terminal.
-- Mutating API routes require a bearer token when one is configured. In production, configure a long random token; the server refuses unauthenticated mutation requests.
+- All API routes except the basic health probe require a bearer token in production.
 - Keep the dashboard behind HTTPS. Consider VPN or IP allowlisting for administrative access.
-- Do not add arbitrary shell execution endpoints.
-- Do not put OpenRouter or adapter credentials in browser JavaScript, HTML, GitHub commits, screenshots, or issue reports.
+- The REA MCP child process inherits the operating-system permissions of the dashboard service account. Use a dedicated unprivileged account and a restricted analysis workspace.
+- Do not expose arbitrary shell execution endpoints.
+- The API accepts only tool names advertised by the live REA MCP server. Tools not explicitly annotated read-only require the dashboard's explicit confirmation flag.
+- A confirmation checkbox is not a substitute for reviewing tool arguments. Review the operation description, target paths and side effects before running it.
+- Do not put OpenRouter or provider credentials in browser JavaScript, HTML, GitHub commits, screenshots, or issue reports.
 - Rotate credentials immediately if exposed.
-- Restrict REA's file access to an explicit workspace. Add human approval for destructive or external actions.
-- Add persistent storage, user/session management, rate limits, CSRF protections where cookie auth is used, audit retention, and adapter-specific authorization before production use.
-- The health score and decorative trend chart are UI indicators, not measured infrastructure metrics. Replace them with real telemetry before relying on them operationally.
+- Restrict REA's file access to an explicit workspace. Do not mount SSH keys, application secrets, or unrelated user directories into its workspace.
+- Jobs and events are currently in memory and are lost on restart.
+- The direct tool runner does not yet provide multi-user identity, persistent audit storage, streamed logs, cancellation, or conversational agent planning. Add these before broad or shared production use.
+- The UI health indicator reports API/MCP connectivity; it is not a measured CPU, memory, disk or provider-health score.
