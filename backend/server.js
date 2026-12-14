@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import Ajv from "ajv/dist/2020.js";
 import { listReaTools, callReaTool, closeReaClient } from "./rea-client.js";
+import { createInvestigationPlan } from "./investigation-director.js";
 import { recordEvent, listEvents, audit, listAudit, createJob, getJob, listJobs, queuedJobs, setJobRunning, finishJob, failJob, interruptRunningJobs, createApproval, consumeApproval, closeStore } from "./store.js";
 
 const root=fileURLToPath(new URL("../",import.meta.url));
@@ -49,10 +50,11 @@ async function body(req) {
  }
  try{return raw?JSON.parse(raw):{};}catch{throw Object.assign(new Error("Malformed JSON body"),{status:400});}
 }
-function validateSchema(value,schema,key) {
+function validateSchema(value,schema,key="tool") {
  try {
-  let validate=schemaCache.get(key);
-  if(!validate){validate=schemaValidator.compile(schema||{type:'object'});schemaCache.set(key,validate);}
+  const schemaKey=key+":"+crypto.createHash("sha256").update(JSON.stringify(schema||{type:"object"})).digest("hex");
+  let validate=schemaCache.get(schemaKey);
+  if(!validate){validate=schemaValidator.compile(schema||{type:"object"});schemaCache.set(schemaKey,validate);}
   if(validate(value))return null;
   return (validate.errors||[]).slice(0,8).map(e=>(e.instancePath||'$')+' '+e.message).join('; ');
  } catch(error) { return 'Tool schema could not be validated safely: '+error.message; }
@@ -117,6 +119,19 @@ const server=http.createServer(async(req,res)=>{
     if(!response.ok)return send(res,502,{connected:false,models:[],message:"OpenRouter returned HTTP "+response.status});
     const data=await response.json();return send(res,200,{connected:true,models:(data.data||[]).slice(0,100).map(m=>({id:m.id,name:m.name||m.id,context_length:m.context_length}))});
    }
+   if(req.method==="POST"&&url.pathname==="/api/investigations/plan") {
+    const input=await body(req);
+    const tools=await reaCatalog();
+    const plan=await createInvestigationPlan({prompt:input.prompt,model:input.model,maxSteps:input.maxSteps,maxTokens:input.maxTokens,tools});
+    for(const step of plan.steps) {
+     const selected=tools.find(tool=>tool.name===step.tool);
+     const schemaError=validateSchema(step.arguments,selected.inputSchema,selected.name);
+     if(schemaError)return send(res,422,{error:"Plan rejected: arguments for "+step.tool+" do not match its current schema: "+schemaError});
+    }
+    audit("investigation.plan.created",plan.id,{model:plan.model,steps:plan.steps.length,totalTokens:plan.usage.totalTokens});
+    recordEvent("investigation","AI investigation plan created: "+plan.title,"success");
+    return send(res,201,{plan});
+   }
    if(req.method==="POST"&&url.pathname==="/api/approvals") {
     const input=await body(req),toolName=String(input.tool||"").trim(),args=input.arguments??{};
     if(!toolName||!args||typeof args!=="object"||Array.isArray(args))return send(res,400,{error:"Tool and JSON object arguments are required"});
@@ -133,7 +148,7 @@ const server=http.createServer(async(req,res)=>{
     if(!toolName||!args||typeof args!=="object"||Array.isArray(args))return send(res,400,{error:"Select a REA tool and provide a JSON object of arguments"});
     const tools=await reaCatalog(),selected=tools.find(t=>t.name===toolName);
     if(!selected)return send(res,400,{error:"Unknown REA tool. Refresh the tool catalog and select an advertised tool."});
-    const schemaError=validateSchema(args,selected.inputSchema);
+    const schemaError=validateSchema(args,selected.inputSchema,selected.name);
     if(schemaError)return send(res,400,{error:"Invalid tool arguments: "+schemaError});
     const readOnly=selected.annotations.readOnlyHint===true;
     const destructive=selected.annotations.destructiveHint===true;
