@@ -129,7 +129,8 @@ const server=http.createServer(async(req,res)=>{
      const schemaError=validateSchema(step.arguments,selected.inputSchema,selected.name);
      if(schemaError)return send(res,422,{error:"Plan rejected: arguments for "+step.tool+" do not match its current schema: "+schemaError});
     }
-    audit("investigation.plan.created",plan.id,{model:plan.model,steps:plan.steps.length,totalTokens:plan.usage.totalTokens});
+    const saved=saveInvestigation(plan,{prompt:input.prompt,maxTokens:Math.max(256,Math.min(4000,Number(input.maxTokens)||1800)),maxCostUsd:Math.max(0.01,Math.min(10,Number(input.maxCostUsd)||0.5))});
+    audit("investigation.plan.created",saved.id,{model:plan.model,steps:plan.steps.length,totalTokens:plan.usage.totalTokens,maxCostUsd:saved.max_cost_usd});
     recordEvent("investigation","AI investigation plan created: "+plan.title,"success");
     return send(res,201,{plan});
    }
