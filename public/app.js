@@ -120,4 +120,29 @@ $("job-form").addEventListener("submit", async (e) => {
   } catch (error) { $("form-message").textContent = error.message; }
   finally { button.disabled = false; button.textContent = "Run REA tool"; }
 });
+
+function renderInvestigationPlan(plan) {
+  const container=$("investigation-plan"), esc=escapeHtml;
+  container.hidden=false;
+  container.innerHTML='<div class="plan-heading"><div><span class="eyebrow">REVIEWABLE PLAN · NOT EXECUTED</span><h4>'+esc(plan.title)+'</h4><p>'+esc(plan.objective)+'</p></div><span class="state warn">AWAITING REVIEW</span></div>'+
+    (plan.assumptions.length?'<div class="plan-notes"><strong>Assumptions / blockers</strong><ul>'+plan.assumptions.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+
+    (plan.risks.length?'<div class="plan-notes"><strong>Risks</strong><ul>'+plan.risks.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+
+    '<div class="plan-steps">'+plan.steps.map((step,i)=>'<article class="plan-step"><div class="step-top"><strong>'+String(i+1)+'. '+esc(step.tool)+'</strong><span class="state '+(step.approvalRequired?'warn':'good')+'">'+(step.approvalRequired?'APPROVAL REQUIRED':'READ-ONLY')+'</span></div><p>'+esc(step.purpose)+'</p><small>Expected evidence: '+esc(step.expectedEvidence||'Not specified')+'</small><details><summary>Arguments and rationale</summary><pre>'+esc(JSON.stringify(step.arguments,null,2))+'</pre><p>'+esc(step.rationale)+'</p></details></article>').join('')+'</div>'+
+    '<div class="plan-foot">Model: '+esc(plan.model)+' · Tokens: '+Number(plan.usage.totalTokens||0)+' · Plan ID: '+esc(plan.id)+'</div>';
+}
+$("plan-investigation").addEventListener("click",async()=>{
+  const prompt=$("investigation-prompt").value.trim();
+  if(!prompt){$("director-message").textContent="Describe what you want to investigate first.";return;}
+  const button=$("plan-investigation");button.disabled=true;button.textContent="Planning…";
+  $("director-message").textContent="Asking OpenRouter to prepare a plan against the live REA tool catalog…";
+  $("investigation-plan").hidden=true;
+  try{
+    const result=await api("/api/investigations/plan",{method:"POST",body:JSON.stringify({prompt,model:$("investigation-model").value.trim(),maxSteps:Number($("investigation-steps").value),maxTokens:Number($("investigation-tokens").value)})});
+    renderInvestigationPlan(result.plan);
+    $("director-message").textContent="Plan generated and schema-validated. Nothing has been executed. Review each step before running operations through the approval workflow.";
+    await refresh();
+  }catch(error){$("director-message").textContent=error.message;}
+  finally{button.disabled=false;button.textContent="Generate plan";}
+});
+
 loadTools().then(refresh); setInterval(refresh, 10000);
