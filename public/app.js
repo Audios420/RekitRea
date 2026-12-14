@@ -105,8 +105,17 @@ $("job-form").addEventListener("submit", async (e) => {
   const button = e.currentTarget.querySelector('button[type="submit"]');
   button.disabled = true; button.textContent = "Starting…";
   try {
-    await api("/api/jobs", { method:"POST", body:JSON.stringify({ tool:$("tool-select").value, arguments:args, confirmNonReadOnly:$("confirm-nonreadonly").checked }) });
-    $("form-message").textContent = "REA operation submitted. Follow its status in Analysis Jobs.";
+    const tool = reaTools.find(item => item.name === $("tool-select").value);
+    if (!tool) throw new Error("Select a valid REA tool.");
+    const needsApproval = tool.annotations?.readOnlyHint !== true || tool.annotations?.destructiveHint === true;
+    let approvalId;
+    if (needsApproval) {
+      if (!$("confirm-nonreadonly").checked) throw new Error("Review the tool and arguments, then check the approval box.");
+      const approval = await api("/api/approvals", { method:"POST", body:JSON.stringify({ tool:tool.name, arguments:args }) });
+      approvalId = approval.approval.id;
+    }
+    await api("/api/jobs", { method:"POST", body:JSON.stringify({ tool:tool.name, arguments:args, approvalId }) });
+    $("form-message").textContent = "REA operation submitted and saved. Follow its status in Analysis Jobs."; 
     await refresh(); setTimeout(hideModal, 1100);
   } catch (error) { $("form-message").textContent = error.message; }
   finally { button.disabled = false; button.textContent = "Run REA tool"; }
