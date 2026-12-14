@@ -38,4 +38,6 @@ test("investigation remains active until every step completes",()=>{
  assert.equal(investigations.getInvestigation(saved.id).status,"completed");
 });
 
+test("investigation progress events persist and replay after a cursor",()=>{const plan={id:"investigation-events-test",title:"Events test",objective:"Verify event replay",model:"test-model",steps:[],usage:{totalTokens:1}};const saved=investigations.saveInvestigation(plan,{prompt:"test",maxTokens:100,maxCostUsd:0.5});const first=investigations.recordInvestigationEvent(saved.id,"turn.started","Turn started","info");investigations.recordInvestigationEvent(saved.id,"step.proposed","Tool proposed","warning");const replay=investigations.listInvestigationEvents(saved.id,first.id,10);assert.equal(replay.length,1);assert.equal(replay[0].message,"Tool proposed");assert.equal(replay[0].level,"warning");});
+
 test.after(()=>{store.closeStore();rmSync(dir,{recursive:true,force:true});});
