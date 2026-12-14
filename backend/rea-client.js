@@ -4,6 +4,33 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 let clientPromise;
 let connectedClient;
 
+const SAFE_CHILD_ENV = [
+  "PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL",
+  "SystemRoot", "WINDIR", "APPDATA", "LOCALAPPDATA", "USERPROFILE"
+];
+const NEVER_FORWARD = new Set([
+  "DASHBOARD_TOKEN",
+  "OPENROUTER_API_KEY",
+  "OPENROUTER_BASE_URL",
+  "OPENROUTER_SITE_URL",
+  "OPENROUTER_APP_NAME"
+]);
+
+function childEnvironment() {
+  // Provider credentials are opt-in, by exact variable name. Never pass the
+  // dashboard's complete environment to an analysis subprocess.
+  const requested = (process.env.REA_CHILD_ENV_ALLOWLIST || "")
+    .split(",").map((name) => name.trim()).filter(Boolean);
+  const allowed = new Set([...SAFE_CHILD_ENV, ...requested]);
+  const env = {};
+  for (const name of allowed) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || NEVER_FORWARD.has(name)) continue;
+    const value = process.env[name];
+    if (typeof value === "string") env[name] = value;
+  }
+  return env;
+}
+
 function reaCommand() {
   const command = process.env.REA_MCP_COMMAND || "npx";
   const args = process.env.REA_MCP_ARGS
@@ -23,13 +50,10 @@ export async function getReaClient() {
       const transport = new StdioClientTransport({
         command,
         args,
-        env: Object.fromEntries(
-          Object.entries(process.env).filter(([, value]) => typeof value === "string")
-        )
+        env: childEnvironment()
       });
-      // REA's current MCP protocol uses the modern 2026-era discovery handshake.
       const client = new Client(
-        { name: "rekit-rea-control-center", version: "0.2.0" },
+        { name: "rekit-rea-control-center", version: "0.3.0" },
         { versionNegotiation: { mode: "auto" } }
       );
       transport.onerror = (error) => {
