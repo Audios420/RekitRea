@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node backend/server.js",
-    "check": "node --check backend/server.js && node --check backend/rea-client.js && node --check backend/store.js && node --check public/app.js",
+    "check": "node --check backend/server.js && node --check backend/rea-client.js && node --check backend/store.js && node --check public/app.js && node --check backend/investigation-director.js",
     "test": "node --test",
     "verify": "npm run check && npm test"
   },
