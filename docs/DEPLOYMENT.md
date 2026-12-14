@@ -9,50 +9,76 @@ Target: Hostinger VPS, Ubuntu 24.04.5 LTS. Intended hostname: `rea.rekit.tech`.
 3. Keep secrets in `/etc/rekitrea/control-center.env` with mode 600.
 4. Do not run `do-release-upgrade` as part of this deployment.
 5. Back up the current directory before replacing an existing deployment.
-6. The REA adapter is disabled by default. Do not represent jobs as executed until the actual REA runtime and adapter have been integrated and tested.
+6. Run the dashboard under a dedicated unprivileged account (for example `rea`), not root.
+7. The REA MCP process inherits that account's permissions. Restrict its workspace and do not give it access to secrets or unrelated user data.
+8. REA is an agent-oriented toolkit; this dashboard version is a direct MCP tool runner, not an autonomous natural-language agent.
 
-## Initial deployment
+## 1. Verify the host
 
-Run as a privileged VPS operator after reviewing this repository:
+Run and record:
+```bash
+uname -m
+cat /etc/os-release
+node --version
+npm --version
+command -v ps
+```
+
+Current REA documentation requires Node.js 22.x at least 22.23.4, 24.x at least 24.22.1, or 26.x at least 26.12.1. Do not assume any version in between is supported. Install a supported LTS version and confirm npm is paired with it. Ubuntu requires `procps` so REA can find a procps-compatible `ps`.
+
+## 2. Install and configure
 
 ```bash
 apt-get update
-apt-get install -y nginx git curl ca-certificates
-# Install a supported Node.js 22.19+ or 24 LTS release using the approved
-# NodeSource/Ubuntu installation procedure for this VPS.
-node --version
-npm --version
+apt-get install -y nginx git curl ca-certificates procps
 id rea >/dev/null 2>&1 || useradd --system --home /opt/rekitrea --shell /usr/sbin/nologin rea
 install -d -o rea -g rea /opt/rekitrea /etc/rekitrea
-```
-
-Clone the repository into a staging directory, validate it, then promote:
-
-```bash
 git clone https://github.com/Audios420/RekitRea.git /opt/rekitrea
 chown -R rea:rea /opt/rekitrea
 ```
 
-Create `/etc/rekitrea/control-center.env` with at least:
+Create `/etc/rekitrea/control-center.env` with:
 - `HOST=127.0.0.1`
 - `PORT=3000`
 - `NODE_ENV=production`
 - `DASHBOARD_TOKEN=<long random value>`
+- `REA_MCP_COMMAND=npx`
+- `REA_MCP_ARGS=["--yes","rea-agents@7.0.0","mcp"]`
 - Optional `OPENROUTER_API_KEY=<server-side key>`
-- Keep `REA_ADAPTER_ENABLED=false` until adapter implementation is verified.
 
-Then:
+Keep the REA package pinned. Upgrade it deliberately after reviewing upstream release notes and rerunning provider readiness checks.
+
 ```bash
 chmod 600 /etc/rekitrea/control-center.env
-cp /opt/rekitrea/deployment/rea-control-center.service /etc/systemd/system/
+cd /opt/rekitrea
+npm install --omit=dev
+```
+
+Install the systemd unit from `deployment/rea-control-center.service`, then:
+```bash
 systemctl daemon-reload
 systemctl enable --now rea-control-center
-nginx -t
+systemctl --no-pager --full status rea-control-center
 ```
 
 Configure DNS A record `rea` to the VPS public IPv4. Enable the Nginx site using `deployment/nginx-rea.conf`, test Nginx, then issue a Let's Encrypt certificate with Certbot. Force HTTPS after certificate issuance.
 
-## Updating from GitHub
+## 3. Verify REA itself
+
+The first authenticated dashboard request to `/api/status` starts the stdio MCP server and discovers its tools. Verify:
+- Dashboard reports REA connected and a nonzero tool count.
+- `GET /api/rea/tools` returns the tool names, descriptions and input schemas.
+- Submit a low-risk read-only tool with valid arguments for a file/artifact that is explicitly authorized for analysis.
+- Confirm a completed result appears in Analysis Jobs.
+- Test any deeper provider separately; availability depends on the selected target, OS, architecture and installed provider.
+
+Use the official REA docs:
+- https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md
+- https://github.com/morluto/rea/blob/main/docs/reference/mcp-contracts.md
+
+REA's docs describe Linux process-supervisor prerequisites and provider-specific requirements. Do not install commercial tools or download unverified binaries without explicit authorization.
+
+## 4. Updating from GitHub
 
 Preferred deployment policy:
 1. Work on a feature branch.
@@ -69,9 +95,10 @@ cd /opt/rekitrea
 git fetch origin
 git checkout main
 git pull --ff-only origin main
+npm install --omit=dev
 npm run check
 systemctl restart rea-control-center
 systemctl --no-pager --full status rea-control-center
 ```
 
-Do not configure an unattended webhook that executes arbitrary shell commands. If automated deployment is later added, use a narrowly scoped deploy key/token, signed/restricted workflow, immutable commit SHA, and an allowlisted deploy script.
+Do not configure an unattended webhook that executes arbitrary shell commands. If automated deployment is later added, use a narrowly scoped deploy credential, immutable commit SHA, and allowlisted deploy script.
